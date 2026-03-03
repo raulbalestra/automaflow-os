@@ -1,12 +1,5 @@
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
-
-declare module 'jspdf' {
-  interface jsPDF {
-    autoTable: (options: any) => jsPDF;
-    lastAutoTable: { finalY: number };
-  }
-}
+import { jsPDF } from 'jspdf';
+import { autoTable } from 'jspdf-autotable';
 
 const COMPANY = {
   name: 'GearTech Premium',
@@ -78,7 +71,7 @@ export async function generateOSPdf(os: any, items: any[], checklists: any[], pa
 
   // Items
   if (items.length > 0) {
-    doc.autoTable({
+    autoTable(doc, {
       startY: y,
       head: [['Descrição', 'Qtd', 'Valor Unit.', 'Total']],
       body: items.map(it => [
@@ -91,7 +84,7 @@ export async function generateOSPdf(os: any, items: any[], checklists: any[], pa
       headStyles: { fillColor: [35, 40, 50] },
       margin: { left: 14 },
     });
-    y = doc.lastAutoTable.finalY + 6;
+    y = (doc as any).lastAutoTable.finalY + 6;
   }
 
   // Totals
@@ -109,7 +102,7 @@ export async function generateOSPdf(os: any, items: any[], checklists: any[], pa
     y += 5;
 
     const clItems = [...(cl.checklist_items || [])].sort((a: any, b: any) => a.order_index - b.order_index);
-    doc.autoTable({
+    autoTable(doc, {
       startY: y,
       head: [['Item', 'Status', 'Comentário']],
       body: clItems.map((item: any) => [item.label, item.status, item.comment || '-']),
@@ -118,7 +111,7 @@ export async function generateOSPdf(os: any, items: any[], checklists: any[], pa
       margin: { left: 14 },
       columnStyles: { 0: { cellWidth: 70 }, 1: { cellWidth: 30 } },
     });
-    y = doc.lastAutoTable.finalY + 4;
+    y = (doc as any).lastAutoTable.finalY + 4;
 
     if (cl.notes) {
       doc.setFont('helvetica', 'normal');
@@ -210,7 +203,7 @@ export function generateDanfePdf(invoice: any, os: any) {
     bodyRows.push([item.descricao, item.quantidade.toString(), `R$ ${item.valor_unitario.toFixed(2)}`, `R$ ${item.total.toFixed(2)}`]);
   });
 
-  doc.autoTable({
+  autoTable(doc, {
     startY: y,
     head: [['Descrição', 'Qtd', 'Valor', 'Total']],
     body: bodyRows,
@@ -218,7 +211,7 @@ export function generateDanfePdf(invoice: any, os: any) {
     headStyles: { fillColor: [35, 40, 50] },
     margin: { left: 14 },
   });
-  y = doc.lastAutoTable.finalY + 8;
+  y = (doc as any).lastAutoTable.finalY + 8;
 
   doc.setFontSize(12);
   doc.setFont('helvetica', 'bold');
