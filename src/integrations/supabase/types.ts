@@ -321,6 +321,59 @@ export type Database = {
           },
         ]
       }
+      service_order_payments: {
+        Row: {
+          amount: number
+          card_brand: string | null
+          created_at: string | null
+          id: string
+          installments: number | null
+          method: string
+          notes: string | null
+          paid_at: string | null
+          pix_reference: string | null
+          service_order_id: string
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          amount: number
+          card_brand?: string | null
+          created_at?: string | null
+          id?: string
+          installments?: number | null
+          method: string
+          notes?: string | null
+          paid_at?: string | null
+          pix_reference?: string | null
+          service_order_id: string
+          status?: string
+          updated_at?: string | null
+        }
+        Update: {
+          amount?: number
+          card_brand?: string | null
+          created_at?: string | null
+          id?: string
+          installments?: number | null
+          method?: string
+          notes?: string | null
+          paid_at?: string | null
+          pix_reference?: string | null
+          service_order_id?: string
+          status?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_order_payments_service_order_id_fkey"
+            columns: ["service_order_id"]
+            isOneToOne: true
+            referencedRelation: "service_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       service_orders: {
         Row: {
           client_id: string

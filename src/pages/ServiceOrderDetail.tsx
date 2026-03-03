@@ -8,6 +8,7 @@ import { ArrowLeft, FileDown, Loader2 } from 'lucide-react';
 import StatusBadge from '@/components/StatusBadge';
 import ChecklistPanel from '@/components/ChecklistPanel';
 import InvoicePanel from '@/components/InvoicePanel';
+import PaymentPanel from '@/components/PaymentPanel';
 import { formatCurrency } from '@/lib/validators';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
@@ -24,8 +25,10 @@ export default function ServiceOrderDetail() {
   const [os, setOs] = useState<any>(null);
   const [items, setItems] = useState<any[]>([]);
   const [checklists, setChecklists] = useState<any[]>([]);
+  const [payment, setPayment] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [pdfLoading, setPdfLoading] = useState(false);
+  const [pendingDelivery, setPendingDelivery] = useState(false);
 
   const load = useCallback(async () => {
     const { data: osData } = await supabase
@@ -35,9 +38,11 @@ export default function ServiceOrderDetail() {
       .single();
     const { data: itemsData } = await supabase.from('service_order_items').select('*').eq('service_order_id', id!);
     const { data: checklistData } = await supabase.from('checklists').select('*, checklist_items(*), checklist_photos(*)').eq('service_order_id', id!);
+    const { data: paymentData } = await supabase.from('service_order_payments').select('*').eq('service_order_id', id!).maybeSingle();
     setOs(osData);
     setItems(itemsData || []);
     setChecklists(checklistData || []);
+    setPayment(paymentData);
     setLoading(false);
   }, [id]);
 
@@ -50,7 +55,16 @@ export default function ServiceOrderDetail() {
         toast.error('Complete o checklist de saída antes de entregar');
         return;
       }
+      // Check payment status - warn but don't block
+      if (!payment || payment.status !== 'PAID') {
+        setPendingDelivery(true);
+        return;
+      }
     }
+    await doUpdateStatus(newStatus);
+  };
+
+  const doUpdateStatus = async (newStatus: string) => {
     await supabase.from('service_orders').update({ status: newStatus }).eq('id', id!);
     await supabase.from('audit_logs').insert({ user_id: user?.id, action: 'UPDATE_OS', entity_type: 'service_order', entity_id: id, meta_json: { new_status: newStatus } });
     toast.success(`Status alterado para ${newStatus}`);
@@ -60,7 +74,7 @@ export default function ServiceOrderDetail() {
   const handlePdf = async () => {
     setPdfLoading(true);
     try {
-      await generateOSPdf(os, items, checklists);
+      await generateOSPdf(os, items, checklists, payment);
     } catch { toast.error('Erro ao gerar PDF'); }
     setPdfLoading(false);
   };
@@ -74,6 +88,13 @@ export default function ServiceOrderDetail() {
     READY: [{ next: 'DELIVERED', label: 'Entregar ao Cliente' }],
   };
   const availableActions = statusFlow[os.status] || [];
+
+  // Payment badge label
+  const paymentBadge = payment
+    ? payment.status === 'PAID'
+      ? `Pago (${payment.method === 'PIX' ? 'Pix' : 'Cartão'})`
+      : 'Pendente'
+    : null;
 
   return (
     <div className="space-y-4">
@@ -100,6 +121,16 @@ export default function ServiceOrderDetail() {
             {os.vehicles && <p><span className="text-muted-foreground">Veículo:</span> {os.vehicles.placa} - {os.vehicles.marca} {os.vehicles.modelo}</p>}
             <p><span className="text-muted-foreground">Reclamação:</span> {os.reclamacao_cliente}</p>
             {os.observacoes && <p><span className="text-muted-foreground">Obs:</span> {os.observacoes}</p>}
+            {paymentBadge && (
+              <p className="flex items-center gap-2">
+                <span className="text-muted-foreground">Pagamento:</span>
+                <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
+                  payment.status === 'PAID' ? 'bg-success/20 text-success' : 'bg-warning/20 text-warning'
+                }`}>
+                  {paymentBadge}
+                </span>
+              </p>
+            )}
           </div>
           <div className="flex gap-2 mt-4">
             {availableActions.map(action => (
@@ -119,7 +150,7 @@ export default function ServiceOrderDetail() {
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel>Não</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => updateStatus('CANCELED')}>Sim, cancelar</AlertDialogAction>
+                    <AlertDialogAction onClick={() => doUpdateStatus('CANCELED')}>Sim, cancelar</AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
@@ -128,11 +159,30 @@ export default function ServiceOrderDetail() {
         </CardContent>
       </Card>
 
+      {/* Pending delivery payment warning dialog */}
+      <AlertDialog open={pendingDelivery} onOpenChange={setPendingDelivery}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Pagamento pendente</AlertDialogTitle>
+            <AlertDialogDescription>
+              O pagamento ainda não foi marcado como "Pago". Deseja continuar com a entrega mesmo assim?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar e registrar pagamento</AlertDialogCancel>
+            <AlertDialogAction onClick={() => { setPendingDelivery(false); doUpdateStatus('DELIVERED'); }}>
+              Continuar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Tabs defaultValue="items" className="w-full">
-        <TabsList className="w-full grid grid-cols-4">
+        <TabsList className="w-full grid grid-cols-5">
           <TabsTrigger value="items">Itens</TabsTrigger>
           <TabsTrigger value="entry">Entrada</TabsTrigger>
           <TabsTrigger value="exit">Saída</TabsTrigger>
+          <TabsTrigger value="payment">Pagto</TabsTrigger>
           <TabsTrigger value="nfe">NF-e</TabsTrigger>
         </TabsList>
 
@@ -169,6 +219,10 @@ export default function ServiceOrderDetail() {
 
         <TabsContent value="exit">
           <ChecklistPanel serviceOrderId={id!} type="EXIT" checklists={checklists} onRefresh={load} />
+        </TabsContent>
+
+        <TabsContent value="payment">
+          <PaymentPanel serviceOrderId={id!} totalGeral={os.total_geral || 0} onRefresh={load} />
         </TabsContent>
 
         <TabsContent value="nfe">

@@ -14,7 +14,7 @@ const COMPANY = {
   address: 'Avenida Cristina 1543, Campo Largo',
 };
 
-export async function generateOSPdf(os: any, items: any[], checklists: any[]) {
+export async function generateOSPdf(os: any, items: any[], checklists: any[], payment?: any) {
   const doc = new jsPDF();
   let y = 15;
 
@@ -132,6 +132,30 @@ export async function generateOSPdf(os: any, items: any[], checklists: any[]) {
       doc.text(`${photos.length} foto(s) anexada(s) ao checklist`, 14, y);
       y += 6;
     }
+  }
+
+  // Payment section
+  if (payment) {
+    if (y > 250) { doc.addPage(); y = 15; }
+    doc.setFont('helvetica', 'bold');
+    doc.text('Pagamento', 14, y); y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Status: ${payment.status === 'PAID' ? 'Pago' : 'Pendente'}`, 14, y); y += 4;
+    doc.text(`Método: ${payment.method === 'PIX' ? 'Pix' : 'Cartão'}`, 14, y); y += 4;
+    doc.text(`Valor: R$ ${Number(payment.amount).toFixed(2)}`, 14, y); y += 4;
+    if (payment.method === 'CARD') {
+      doc.text(`Bandeira: ${payment.card_brand || '-'}  |  Parcelas: ${payment.installments || 1}x`, 14, y); y += 4;
+    }
+    if (payment.method === 'PIX' && payment.pix_reference) {
+      doc.text(`Referência/TxID: ${payment.pix_reference}`, 14, y); y += 4;
+    }
+    if (payment.paid_at) {
+      doc.text(`Pago em: ${new Date(payment.paid_at).toLocaleString('pt-BR')}`, 14, y); y += 4;
+    }
+    if (payment.notes) {
+      doc.text(`Obs: ${payment.notes}`, 14, y); y += 4;
+    }
+    y += 4;
   }
 
   doc.save(`OS_${os.os_number}.pdf`);
