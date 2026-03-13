@@ -7,11 +7,8 @@ import { Label } from '@/components/ui/label';
 import { Loader2, Wrench } from 'lucide-react';
 import { toast } from 'sonner';
 
-const DEMO_EMAIL = 'admin@geartech.com';
-const DEMO_PASS = 'geartech123';
-
 export default function Login() {
-  const { user, signIn, signUp, loading: authLoading } = useAuth();
+  const { user, signIn, loading: authLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -33,28 +30,6 @@ export default function Login() {
     const { error } = await signIn(email, password);
     if (error) {
       toast.error('Credenciais inválidas');
-    }
-    setLoading(false);
-  };
-
-  const handleDemoLogin = async () => {
-    setLoading(true);
-    // Try sign in first, if fails create the user
-    let { error } = await signIn(DEMO_EMAIL, DEMO_PASS);
-    if (error) {
-      const res = await signUp(DEMO_EMAIL, DEMO_PASS, 'Admin GearTech');
-      if (res.error) {
-        toast.error('Erro ao criar usuário demo: ' + res.error);
-        setLoading(false);
-        return;
-      }
-      // Auto-confirm is enabled, so sign in again
-      const retry = await signIn(DEMO_EMAIL, DEMO_PASS);
-      if (retry.error) {
-        toast.error('Erro ao entrar com usuário demo');
-        setLoading(false);
-        return;
-      }
     }
     setLoading(false);
   };
@@ -86,14 +61,6 @@ export default function Login() {
             Entrar
           </Button>
         </form>
-
-        <button
-          onClick={handleDemoLogin}
-          disabled={loading}
-          className="w-full mt-4 text-sm text-primary-foreground/60 hover:text-accent underline underline-offset-4 transition-colors"
-        >
-          Entrar com usuário de teste
-        </button>
       </div>
     </div>
   );

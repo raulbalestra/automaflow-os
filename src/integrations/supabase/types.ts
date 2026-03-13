@@ -259,6 +259,60 @@ export type Database = {
           },
         ]
       }
+      monthly_balances: {
+        Row: {
+          average_ticket: number
+          closed_at: string | null
+          closed_by_user_id: string | null
+          created_at: string | null
+          gross_revenue: number
+          id: string
+          invoices_issued: number
+          reference_month: string
+          snapshot_json: Json | null
+          total_card: number
+          total_delivered_orders: number
+          total_pending: number
+          total_pix: number
+          total_received: number
+          updated_at: string | null
+        }
+        Insert: {
+          average_ticket?: number
+          closed_at?: string | null
+          closed_by_user_id?: string | null
+          created_at?: string | null
+          gross_revenue?: number
+          id?: string
+          invoices_issued?: number
+          reference_month: string
+          snapshot_json?: Json | null
+          total_card?: number
+          total_delivered_orders?: number
+          total_pending?: number
+          total_pix?: number
+          total_received?: number
+          updated_at?: string | null
+        }
+        Update: {
+          average_ticket?: number
+          closed_at?: string | null
+          closed_by_user_id?: string | null
+          created_at?: string | null
+          gross_revenue?: number
+          id?: string
+          invoices_issued?: number
+          reference_month?: string
+          snapshot_json?: Json | null
+          total_card?: number
+          total_delivered_orders?: number
+          total_pending?: number
+          total_pix?: number
+          total_received?: number
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           created_at: string | null
