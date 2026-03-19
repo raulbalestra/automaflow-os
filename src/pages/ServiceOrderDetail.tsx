@@ -233,7 +233,8 @@ export default function ServiceOrderDetail() {
       : 'Pendente'
     : null;
 
-  const canEdit = os.status !== 'DELIVERED' && os.status !== 'CANCELED';
+  const canEdit = os.status !== 'CANCELED';
+  const canDelete = os.status !== 'CANCELED';
 
   const visibleEditItems = editItems.filter(it => !it._delete);
   const editTotalPecas = visibleEditItems.reduce((sum, it) => sum + (it.quantidade * it.valor_unitario), 0);
