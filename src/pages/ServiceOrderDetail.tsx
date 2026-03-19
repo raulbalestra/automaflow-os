@@ -2,9 +2,10 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, FileDown, Loader2 } from 'lucide-react';
+import { ArrowLeft, FileDown, Loader2, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import StatusBadge from '@/components/StatusBadge';
 import ChecklistPanel from '@/components/ChecklistPanel';
 import InvoicePanel from '@/components/InvoicePanel';
@@ -18,6 +19,14 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger
 } from '@/components/ui/alert-dialog';
 
+interface EditItem {
+  id?: string;
+  descricao: string;
+  quantidade: number;
+  valor_unitario: number;
+  _delete?: boolean;
+}
+
 export default function ServiceOrderDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -29,6 +38,13 @@ export default function ServiceOrderDetail() {
   const [loading, setLoading] = useState(true);
   const [pdfLoading, setPdfLoading] = useState(false);
   const [pendingDelivery, setPendingDelivery] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  // Edit mode state
+  const [editing, setEditing] = useState(false);
+  const [editItems, setEditItems] = useState<EditItem[]>([]);
+  const [editMaoDeObra, setEditMaoDeObra] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     const { data: osData } = await supabase
@@ -48,6 +64,129 @@ export default function ServiceOrderDetail() {
 
   useEffect(() => { load(); }, [load]);
 
+  const startEditing = () => {
+    setEditItems(items.map(it => ({ id: it.id, descricao: it.descricao, quantidade: it.quantidade, valor_unitario: it.valor_unitario })));
+    setEditMaoDeObra(String(os.mao_de_obra_valor || 0));
+    setEditing(true);
+  };
+
+  const cancelEditing = () => { setEditing(false); };
+
+  const addEditItem = () => setEditItems([...editItems, { descricao: '', quantidade: 1, valor_unitario: 0 }]);
+
+  const removeEditItem = (i: number) => {
+    const item = editItems[i];
+    if (item.id) {
+      const updated = [...editItems];
+      updated[i] = { ...item, _delete: true };
+      setEditItems(updated);
+    } else {
+      setEditItems(editItems.filter((_, idx) => idx !== i));
+    }
+  };
+
+  const updateEditItem = (i: number, field: string, value: string | number) => {
+    const updated = [...editItems];
+    (updated[i] as any)[field] = value;
+    setEditItems(updated);
+  };
+
+  const saveEdits = async () => {
+    setSaving(true);
+    try {
+      const toDelete = editItems.filter(it => it._delete && it.id);
+      const toUpdate = editItems.filter(it => it.id && !it._delete);
+      const toInsert = editItems.filter(it => !it.id && !it._delete && it.descricao.trim());
+
+      // Delete removed items
+      for (const item of toDelete) {
+        await supabase.from('service_order_items').delete().eq('id', item.id!);
+      }
+
+      // Update existing items
+      for (const item of toUpdate) {
+        const totalItem = item.quantidade * item.valor_unitario;
+        await supabase.from('service_order_items').update({
+          descricao: item.descricao,
+          quantidade: item.quantidade,
+          valor_unitario: item.valor_unitario,
+          total_item: totalItem,
+        }).eq('id', item.id!);
+      }
+
+      // Insert new items
+      if (toInsert.length > 0) {
+        await supabase.from('service_order_items').insert(
+          toInsert.map(it => ({
+            service_order_id: id!,
+            descricao: it.descricao,
+            quantidade: it.quantidade,
+            valor_unitario: it.valor_unitario,
+            total_item: it.quantidade * it.valor_unitario,
+          }))
+        );
+      }
+
+      // Recalculate totals
+      const activeItems = editItems.filter(it => !it._delete && it.descricao.trim());
+      const totalPecas = activeItems.reduce((sum, it) => sum + (it.quantidade * it.valor_unitario), 0);
+      const maoDeObraVal = parseFloat(editMaoDeObra) || 0;
+      const totalGeral = maoDeObraVal + totalPecas;
+
+      await supabase.from('service_orders').update({
+        mao_de_obra_valor: maoDeObraVal,
+        total_pecas: totalPecas,
+        total_geral: totalGeral,
+      }).eq('id', id!);
+
+      await supabase.from('audit_logs').insert({
+        user_id: user?.id,
+        action: 'EDIT_OS_ITEMS',
+        entity_type: 'service_order',
+        entity_id: id,
+      });
+
+      toast.success('OS atualizada com sucesso!');
+      setEditing(false);
+      await load();
+    } catch {
+      toast.error('Erro ao salvar alterações');
+    }
+    setSaving(false);
+  };
+
+  const handleDeleteOS = async () => {
+    setDeleting(true);
+    try {
+      // Delete related data first
+      await supabase.from('service_order_items').delete().eq('service_order_id', id!);
+      await supabase.from('service_order_payments').delete().eq('service_order_id', id!);
+      // Delete checklists and their children
+      const checklistIds = checklists.map(c => c.id);
+      if (checklistIds.length > 0) {
+        await supabase.from('checklist_items').delete().in('checklist_id', checklistIds);
+        await supabase.from('checklist_photos').delete().in('checklist_id', checklistIds);
+        await supabase.from('checklists').delete().eq('service_order_id', id!);
+      }
+      await supabase.from('invoices').delete().eq('service_order_id', id!);
+      await supabase.from('service_orders').delete().eq('id', id!);
+
+      await supabase.from('audit_logs').insert({
+        user_id: user?.id,
+        action: 'DELETE_OS',
+        entity_type: 'service_order',
+        entity_id: id,
+        meta_json: { os_number: os.os_number },
+      });
+
+      toast.success('OS excluída com sucesso');
+      navigate('/os');
+    } catch {
+      toast.error('Erro ao excluir OS');
+    }
+    setDeleting(false);
+  };
+
   const updateStatus = async (newStatus: string) => {
     if (newStatus === 'DELIVERED') {
       const exitChecklist = checklists.find(c => c.type === 'EXIT');
@@ -55,7 +194,6 @@ export default function ServiceOrderDetail() {
         toast.error('Complete o checklist de saída antes de entregar');
         return;
       }
-      // Check payment status - warn but don't block
       if (!payment || payment.status !== 'PAID') {
         setPendingDelivery(true);
         return;
@@ -89,12 +227,17 @@ export default function ServiceOrderDetail() {
   };
   const availableActions = statusFlow[os.status] || [];
 
-  // Payment badge label
   const paymentBadge = payment
     ? payment.status === 'PAID'
       ? `Pago (${payment.method === 'PIX' ? 'Pix' : 'Cartão'})`
       : 'Pendente'
     : null;
+
+  const canEdit = os.status !== 'DELIVERED' && os.status !== 'CANCELED';
+
+  const visibleEditItems = editItems.filter(it => !it._delete);
+  const editTotalPecas = visibleEditItems.reduce((sum, it) => sum + (it.quantidade * it.valor_unitario), 0);
+  const editTotalGeral = (parseFloat(editMaoDeObra) || 0) + editTotalPecas;
 
   return (
     <div className="space-y-4">
@@ -106,6 +249,30 @@ export default function ServiceOrderDetail() {
           <Button variant="outline" size="sm" onClick={handlePdf} disabled={pdfLoading}>
             {pdfLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4 mr-1" />}PDF
           </Button>
+          {canEdit && (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="outline" size="sm" className="text-destructive">
+                  <Trash2 className="h-4 w-4 mr-1" />Excluir
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Excluir OS {os.os_number}?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Esta ação excluirá permanentemente a OS e todos os dados relacionados (itens, checklists, pagamentos, NF-e). Não pode ser desfeita.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDeleteOS} disabled={deleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                    {deleting ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : null}
+                    Sim, excluir
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
         </div>
       </div>
 
@@ -189,26 +356,87 @@ export default function ServiceOrderDetail() {
         <TabsContent value="items">
           <Card className="glass-card">
             <CardContent className="p-4">
-              {items.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-4">Nenhuma peça/item adicionado</p>
-              ) : (
-                <div className="space-y-2">
-                  {items.map(item => (
-                    <div key={item.id} className="flex justify-between text-sm border-b border-border/50 pb-2">
-                      <div>
-                        <p className="font-medium">{item.descricao}</p>
-                        <p className="text-xs text-muted-foreground">{item.quantidade}x {formatCurrency(item.valor_unitario)}</p>
-                      </div>
-                      <span className="font-semibold">{formatCurrency(item.total_item || 0)}</span>
+              {!editing ? (
+                <>
+                  {canEdit && (
+                    <div className="flex justify-end mb-3">
+                      <Button variant="outline" size="sm" onClick={startEditing}>
+                        <Pencil className="h-4 w-4 mr-1" />Editar Itens
+                      </Button>
                     </div>
-                  ))}
-                </div>
+                  )}
+                  {items.length === 0 ? (
+                    <p className="text-sm text-muted-foreground text-center py-4">Nenhuma peça/item adicionado</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {items.map(item => (
+                        <div key={item.id} className="flex justify-between text-sm border-b border-border/50 pb-2">
+                          <div>
+                            <p className="font-medium">{item.descricao}</p>
+                            <p className="text-xs text-muted-foreground">{item.quantidade}x {formatCurrency(item.valor_unitario)}</p>
+                          </div>
+                          <span className="font-semibold">{formatCurrency(item.total_item || 0)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  <div className="border-t mt-4 pt-3 space-y-1 text-sm">
+                    <div className="flex justify-between"><span className="text-muted-foreground">Mão de Obra:</span><span>{formatCurrency(os.mao_de_obra_valor || 0)}</span></div>
+                    <div className="flex justify-between"><span className="text-muted-foreground">Peças:</span><span>{formatCurrency(os.total_pecas || 0)}</span></div>
+                    <div className="flex justify-between font-bold text-base"><span>Total:</span><span>{formatCurrency(os.total_geral || 0)}</span></div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="space-y-3 mb-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium">Peças / Itens</span>
+                      <Button type="button" variant="outline" size="sm" onClick={addEditItem}>
+                        <Plus className="h-4 w-4 mr-1" />Adicionar
+                      </Button>
+                    </div>
+                    {editItems.map((item, i) => {
+                      if (item._delete) return null;
+                      return (
+                        <div key={item.id || `new-${i}`} className="flex gap-2 items-end">
+                          <div className="flex-1">
+                            <Input placeholder="Descrição" value={item.descricao} onChange={e => updateEditItem(i, 'descricao', e.target.value)} />
+                          </div>
+                          <div className="w-16">
+                            <Input type="number" placeholder="Qtd" value={item.quantidade} onChange={e => updateEditItem(i, 'quantidade', parseFloat(e.target.value) || 0)} />
+                          </div>
+                          <div className="w-24">
+                            <Input type="number" step="0.01" placeholder="Valor" value={item.valor_unitario} onChange={e => updateEditItem(i, 'valor_unitario', parseFloat(e.target.value) || 0)} />
+                          </div>
+                          <Button variant="ghost" size="icon" onClick={() => removeEditItem(i)}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="space-y-2 mb-4">
+                    <label className="text-sm font-medium">Mão de Obra (R$)</label>
+                    <Input type="number" step="0.01" value={editMaoDeObra} onChange={e => setEditMaoDeObra(e.target.value)} />
+                  </div>
+
+                  <div className="border-t pt-3 space-y-1 text-sm mb-4">
+                    <div className="flex justify-between"><span className="text-muted-foreground">Mão de Obra:</span><span>{formatCurrency(parseFloat(editMaoDeObra) || 0)}</span></div>
+                    <div className="flex justify-between"><span className="text-muted-foreground">Peças:</span><span>{formatCurrency(editTotalPecas)}</span></div>
+                    <div className="flex justify-between font-bold text-base"><span>Total:</span><span>{formatCurrency(editTotalGeral)}</span></div>
+                  </div>
+
+                  <div className="flex gap-2">
+                    <Button onClick={saveEdits} disabled={saving} className="bg-accent text-accent-foreground hover:bg-accent/90" size="sm">
+                      {saving ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Save className="h-4 w-4 mr-1" />}Salvar
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={cancelEditing} disabled={saving}>
+                      <X className="h-4 w-4 mr-1" />Cancelar
+                    </Button>
+                  </div>
+                </>
               )}
-              <div className="border-t mt-4 pt-3 space-y-1 text-sm">
-                <div className="flex justify-between"><span className="text-muted-foreground">Mão de Obra:</span><span>{formatCurrency(os.mao_de_obra_valor || 0)}</span></div>
-                <div className="flex justify-between"><span className="text-muted-foreground">Peças:</span><span>{formatCurrency(os.total_pecas || 0)}</span></div>
-                <div className="flex justify-between font-bold text-base"><span>Total:</span><span>{formatCurrency(os.total_geral || 0)}</span></div>
-              </div>
             </CardContent>
           </Card>
         </TabsContent>
