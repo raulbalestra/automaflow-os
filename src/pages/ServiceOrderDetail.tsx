@@ -250,7 +250,7 @@ export default function ServiceOrderDetail() {
           <Button variant="outline" size="sm" onClick={handlePdf} disabled={pdfLoading}>
             {pdfLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4 mr-1" />}PDF
           </Button>
-          {canEdit && (
+          {canDelete && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" size="sm" className="text-destructive">
