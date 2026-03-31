@@ -30,7 +30,8 @@ interface EditItem {
 export default function ServiceOrderDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
+  const isAdmin = profile?.role === 'admin';
   const [os, setOs] = useState<any>(null);
   const [items, setItems] = useState<any[]>([]);
   const [checklists, setChecklists] = useState<any[]>([]);
@@ -250,7 +251,7 @@ export default function ServiceOrderDetail() {
           <Button variant="outline" size="sm" onClick={handlePdf} disabled={pdfLoading}>
             {pdfLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4 mr-1" />}PDF
           </Button>
-          {canDelete && (
+          {canDelete && isAdmin && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" size="sm" className="text-destructive">
@@ -306,7 +307,7 @@ export default function ServiceOrderDetail() {
                 {action.label}
               </Button>
             ))}
-            {os.status !== 'CANCELED' && os.status !== 'DELIVERED' && (
+            {os.status !== 'CANCELED' && os.status !== 'DELIVERED' && isAdmin && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="outline" size="sm" className="text-destructive">Cancelar OS</Button>

@@ -35,7 +35,7 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-primary p-4">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-primary p-4">
       <div className="w-full max-w-sm animate-fade-in">
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-accent mb-4">
@@ -62,6 +62,18 @@ export default function Login() {
           </Button>
         </form>
       </div>
+
+      <p className="mt-8 text-xs text-primary-foreground/40">
+        Desenvolvido por{' '}
+        <a
+          href="https://automatechglobal.com"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-accent hover:underline"
+        >
+          Automatech Global
+        </a>
+      </p>
     </div>
   );
 }
