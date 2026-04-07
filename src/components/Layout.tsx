@@ -80,7 +80,7 @@ export default function Layout() {
 
       {/* Mobile Bottom Nav */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border z-50 flex">
-        {navItems.map(item => (
+        {visibleNavItems.map(item => (
           <button
             key={item.path}
             onClick={() => navigate(item.path)}
