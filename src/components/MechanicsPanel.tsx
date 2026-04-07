@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Trash2, UserPlus } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface MechanicsPanelProps {
@@ -39,13 +39,17 @@ export default function MechanicsPanel({ serviceOrderId, readOnly = false }: Mec
   const assignedIds = new Set(assigned.map(a => a.mechanic.id));
   const available = allMechanics.filter(m => !assignedIds.has(m.id));
 
-  const handleAdd = async () => {
-    if (!selectedId) return;
+  const handleAdd = async (mechanicId: string) => {
+    if (!mechanicId) return;
     const { error } = await supabase.from('service_order_mechanics').insert({
       service_order_id: serviceOrderId,
-      mechanic_id: selectedId,
+      mechanic_id: mechanicId,
     });
-    if (error) { toast.error('Erro ao adicionar mecânico'); return; }
+    if (error) { 
+      console.error('Insert error:', error);
+      toast.error('Erro ao adicionar mecânico'); 
+      return; 
+    }
     toast.success('Mecânico adicionado');
     setSelectedId('');
     load();
@@ -84,9 +88,9 @@ export default function MechanicsPanel({ serviceOrderId, readOnly = false }: Mec
 
         {!readOnly && available.length > 0 && (
           <div className="flex gap-2">
-            <Select value={selectedId} onValueChange={setSelectedId}>
+            <Select value={selectedId} onValueChange={(val) => handleAdd(val)}>
               <SelectTrigger className="flex-1">
-                <SelectValue placeholder="Selecionar mecânico" />
+                <SelectValue placeholder="Selecionar mecânico para adicionar" />
               </SelectTrigger>
               <SelectContent>
                 {available.map(m => (
@@ -94,9 +98,6 @@ export default function MechanicsPanel({ serviceOrderId, readOnly = false }: Mec
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" size="icon" onClick={handleAdd} disabled={!selectedId}>
-              <UserPlus className="h-4 w-4" />
-            </Button>
           </div>
         )}
       </CardContent>
