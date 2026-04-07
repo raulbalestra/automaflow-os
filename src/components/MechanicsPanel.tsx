@@ -88,9 +88,9 @@ export default function MechanicsPanel({ serviceOrderId, readOnly = false }: Mec
 
         {!readOnly && available.length > 0 && (
           <div className="flex gap-2">
-            <Select value={selectedId} onValueChange={setSelectedId}>
+            <Select value={selectedId} onValueChange={(val) => handleAdd(val)}>
               <SelectTrigger className="flex-1">
-                <SelectValue placeholder="Selecionar mecânico" />
+                <SelectValue placeholder="Selecionar mecânico para adicionar" />
               </SelectTrigger>
               <SelectContent>
                 {available.map(m => (
@@ -98,9 +98,6 @@ export default function MechanicsPanel({ serviceOrderId, readOnly = false }: Mec
                 ))}
               </SelectContent>
             </Select>
-            <Button variant="outline" size="icon" onClick={handleAdd} disabled={!selectedId}>
-              <UserPlus className="h-4 w-4" />
-            </Button>
           </div>
         )}
       </CardContent>
