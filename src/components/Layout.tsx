@@ -1,19 +1,22 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, Users, User, LogOut } from 'lucide-react';
+import { LayoutDashboard, FileText, Users, User, LogOut, Wrench } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 
 const navItems = [
-  { path: '/', icon: LayoutDashboard, label: 'Dashboard' },
-  { path: '/os', icon: FileText, label: 'OS' },
-  { path: '/clientes', icon: Users, label: 'Clientes' },
-  { path: '/perfil', icon: User, label: 'Perfil' },
+  { path: '/', icon: LayoutDashboard, label: 'Dashboard', adminOnly: false },
+  { path: '/os', icon: FileText, label: 'OS', adminOnly: false },
+  { path: '/clientes', icon: Users, label: 'Clientes', adminOnly: false },
+  { path: '/mecanicos', icon: Wrench, label: 'Mecânicos', adminOnly: true },
+  { path: '/perfil', icon: User, label: 'Perfil', adminOnly: false },
 ];
 
 export default function Layout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { profile, signOut } = useAuth();
+  const isAdmin = profile?.role === 'admin';
+  const visibleNavItems = navItems.filter(item => !item.adminOnly || isAdmin);
 
   return (
     <div className="min-h-screen bg-background pb-20 md:pb-0 md:pl-64">
