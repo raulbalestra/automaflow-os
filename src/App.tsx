@@ -16,6 +16,7 @@ import ServiceOrders from "@/pages/ServiceOrders";
 import ServiceOrderForm from "@/pages/ServiceOrderForm";
 import ServiceOrderDetail from "@/pages/ServiceOrderDetail";
 import Profile from "@/pages/Profile";
+import Mechanics from "@/pages/Mechanics";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -40,6 +41,7 @@ const App = () => (
               <Route path="/os/nova" element={<ServiceOrderForm />} />
               <Route path="/os/:id" element={<ServiceOrderDetail />} />
               <Route path="/perfil" element={<Profile />} />
+              <Route path="/mecanicos" element={<Mechanics />} />
             </Route>
             <Route path="*" element={<NotFound />} />
           </Routes>

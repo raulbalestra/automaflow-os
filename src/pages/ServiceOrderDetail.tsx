@@ -10,6 +10,7 @@ import StatusBadge from '@/components/StatusBadge';
 import ChecklistPanel from '@/components/ChecklistPanel';
 import InvoicePanel from '@/components/InvoicePanel';
 import PaymentPanel from '@/components/PaymentPanel';
+import MechanicsPanel from '@/components/MechanicsPanel';
 import { formatCurrency } from '@/lib/validators';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
@@ -347,8 +348,9 @@ export default function ServiceOrderDetail() {
       </AlertDialog>
 
       <Tabs defaultValue="items" className="w-full">
-        <TabsList className="w-full grid grid-cols-5">
+        <TabsList className="w-full grid grid-cols-6">
           <TabsTrigger value="items">Itens</TabsTrigger>
+          <TabsTrigger value="mechanics">Mecân.</TabsTrigger>
           <TabsTrigger value="entry">Entrada</TabsTrigger>
           <TabsTrigger value="exit">Saída</TabsTrigger>
           <TabsTrigger value="payment">Pagto</TabsTrigger>
@@ -441,6 +443,10 @@ export default function ServiceOrderDetail() {
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="mechanics">
+          <MechanicsPanel serviceOrderId={id!} readOnly={os.status === 'CANCELED'} />
         </TabsContent>
 
         <TabsContent value="entry">
