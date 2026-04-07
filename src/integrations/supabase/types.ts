@@ -259,6 +259,27 @@ export type Database = {
           },
         ]
       }
+      mechanics: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       monthly_balances: {
         Row: {
           average_ticket: number
@@ -368,6 +389,42 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "service_order_items_service_order_id_fkey"
+            columns: ["service_order_id"]
+            isOneToOne: false
+            referencedRelation: "service_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_order_mechanics: {
+        Row: {
+          created_at: string
+          id: string
+          mechanic_id: string
+          service_order_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          mechanic_id: string
+          service_order_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          mechanic_id?: string
+          service_order_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_order_mechanics_mechanic_id_fkey"
+            columns: ["mechanic_id"]
+            isOneToOne: false
+            referencedRelation: "mechanics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_order_mechanics_service_order_id_fkey"
             columns: ["service_order_id"]
             isOneToOne: false
             referencedRelation: "service_orders"
@@ -541,6 +598,7 @@ export type Database = {
     }
     Functions: {
       generate_os_number: { Args: never; Returns: string }
+      is_admin: { Args: never; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
