@@ -29,7 +29,7 @@ export default function Layout() {
           <p className="text-xs text-primary-foreground/50 mt-1">Câmbio Automático e Motores</p>
         </div>
         <nav className="flex-1 p-4 space-y-1">
-          {navItems.map(item => (
+          {visibleNavItems.map(item => (
             <button
               key={item.path}
               onClick={() => navigate(item.path)}
