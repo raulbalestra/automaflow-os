@@ -39,13 +39,17 @@ export default function MechanicsPanel({ serviceOrderId, readOnly = false }: Mec
   const assignedIds = new Set(assigned.map(a => a.mechanic.id));
   const available = allMechanics.filter(m => !assignedIds.has(m.id));
 
-  const handleAdd = async () => {
-    if (!selectedId) return;
+  const handleAdd = async (mechanicId: string) => {
+    if (!mechanicId) return;
     const { error } = await supabase.from('service_order_mechanics').insert({
       service_order_id: serviceOrderId,
-      mechanic_id: selectedId,
+      mechanic_id: mechanicId,
     });
-    if (error) { toast.error('Erro ao adicionar mecânico'); return; }
+    if (error) { 
+      console.error('Insert error:', error);
+      toast.error('Erro ao adicionar mecânico'); 
+      return; 
+    }
     toast.success('Mecânico adicionado');
     setSelectedId('');
     load();
