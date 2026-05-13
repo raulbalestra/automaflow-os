@@ -1,8 +1,21 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2 } from 'lucide-react';
+import { Loader2, Wrench, ClipboardList, Users, Car, CheckCircle2, Star } from 'lucide-react';
 import { toast } from 'sonner';
+
+const features = [
+  { icon: ClipboardList, text: 'Ordens de serviço digitais e rastreáveis' },
+  { icon: Car,           text: 'Histórico completo por veículo e cliente' },
+  { icon: Users,         text: 'Controle de mecânicos, tarefas e equipe' },
+  { icon: Wrench,        text: 'Orçamentos, peças e cobranças integradas' },
+];
+
+const stats = [
+  { value: '2.400+', label: 'OS emitidas' },
+  { value: '380+',   label: 'Clientes ativos' },
+  { value: '98%',    label: 'Satisfação' },
+];
 
 export default function LoginScreen() {
   const { user, signIn, signUp, loading: authLoading } = useAuth();
@@ -27,9 +40,7 @@ export default function LoginScreen() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.email || !formData.password) {
-      return toast.error('Preencha todos os campos');
-    }
+    if (!formData.email || !formData.password) return toast.error('Preencha todos os campos');
     setLoading(true);
     if (isLogin) {
       const { error } = await signIn(formData.email, formData.password);
@@ -50,40 +61,132 @@ export default function LoginScreen() {
 
   return (
     <div className="w-full min-h-screen flex">
-      {/* Left side - Hero */}
-      <div className="hidden md:flex flex-1 bg-gradient-to-br from-slate-900 via-blue-900 to-orange-600 items-center justify-center p-12">
-        <div className="text-white max-w-lg">
-          <div className="inline-flex items-center gap-2 bg-white/10 rounded-full px-4 py-2 mb-8 text-sm font-medium">
-            <span className="w-2 h-2 bg-orange-400 rounded-full animate-pulse" />
-            AutomaFlow OS
+
+      {/* ── LEFT HERO ── */}
+      <div className="hidden lg:flex flex-1 relative overflow-hidden">
+
+        {/* Background photo */}
+        <img
+          src="https://images.unsplash.com/photo-1580273916550-e323be2ae537?auto=format&fit=crop&w=1400&q=80"
+          alt="Oficina mecânica"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+
+        {/* Dark gradient overlay */}
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-900/95 via-slate-900/80 to-orange-900/70" />
+
+        {/* Content */}
+        <div className="relative z-10 flex flex-col justify-between p-12 w-full">
+
+          {/* Top — brand */}
+          <div className="flex items-center gap-3">
+            <div className="flex items-center justify-center w-10 h-10 bg-orange-500 rounded-xl">
+              <Wrench className="w-5 h-5 text-white" />
+            </div>
+            <span className="text-white font-bold text-lg tracking-tight">AutomaFlow OS</span>
           </div>
-          <h1 className="text-5xl font-bold mb-6 leading-tight">
-            Gerencie seu negócio com inteligência e eficiência.
-          </h1>
-          <p className="text-white/60 text-lg">
-            Ordens de serviço, clientes, mecânicos e veículos — tudo em um só lugar.
-          </p>
+
+          {/* Middle — headline + features */}
+          <div className="flex-1 flex flex-col justify-center max-w-lg">
+            <div className="inline-flex items-center gap-2 bg-orange-500/20 border border-orange-500/30 rounded-full px-4 py-1.5 mb-6 w-fit">
+              <span className="w-2 h-2 bg-orange-400 rounded-full animate-pulse" />
+              <span className="text-orange-300 text-sm font-medium">Sistema para oficinas mecânicas</span>
+            </div>
+
+            <h1 className="text-4xl xl:text-5xl font-bold text-white leading-tight mb-4">
+              Sua oficina mais{' '}
+              <span className="text-orange-400">organizada</span>,{' '}
+              mais<span className="text-orange-400"> lucrativa</span>.
+            </h1>
+
+            <p className="text-slate-300 text-base mb-8 leading-relaxed">
+              Chega de papel e planilha. Controle cada OS, veículo, peça e pagamento
+              em tempo real — do orçamento à entrega do carro.
+            </p>
+
+            {/* Feature list */}
+            <ul className="space-y-3 mb-10">
+              {features.map(({ icon: Icon, text }) => (
+                <li key={text} className="flex items-center gap-3">
+                  <div className="flex items-center justify-center w-8 h-8 bg-orange-500/20 rounded-lg shrink-0">
+                    <Icon className="w-4 h-4 text-orange-400" />
+                  </div>
+                  <span className="text-slate-200 text-sm">{text}</span>
+                </li>
+              ))}
+            </ul>
+
+            {/* Stats */}
+            <div className="flex gap-8 border-t border-white/10 pt-8">
+              {stats.map(({ value, label }) => (
+                <div key={label}>
+                  <p className="text-2xl font-bold text-white">{value}</p>
+                  <p className="text-slate-400 text-xs mt-0.5">{label}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Bottom — photo strip + testimonial */}
+          <div className="space-y-4">
+            {/* Photo strip */}
+            <div className="flex gap-3">
+              <img
+                src="https://images.unsplash.com/photo-1503376780353-7e6692767b70?auto=format&fit=crop&w=260&h=160&q=80"
+                alt="Veículo em manutenção"
+                className="w-40 h-24 object-cover rounded-xl opacity-80 hover:opacity-100 transition-opacity"
+              />
+              <img
+                src="https://images.unsplash.com/photo-1486262715619-67b85e0b08d3?auto=format&fit=crop&w=260&h=160&q=80"
+                alt="Motor de automóvel"
+                className="w-40 h-24 object-cover rounded-xl opacity-80 hover:opacity-100 transition-opacity"
+              />
+              <img
+                src="https://images.unsplash.com/photo-1619642751034-765dfdf7c58e?auto=format&fit=crop&w=260&h=160&q=80"
+                alt="Mecânico trabalhando"
+                className="w-40 h-24 object-cover rounded-xl opacity-80 hover:opacity-100 transition-opacity"
+              />
+            </div>
+
+            {/* Testimonial */}
+            <div className="bg-white/5 border border-white/10 rounded-xl p-4 backdrop-blur-sm">
+              <div className="flex items-start gap-3">
+                <img
+                  src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=64&h=64&q=80"
+                  alt="Cliente"
+                  className="w-10 h-10 rounded-full object-cover shrink-0"
+                />
+                <div>
+                  <div className="flex gap-0.5 mb-1">
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} className="w-3.5 h-3.5 fill-orange-400 text-orange-400" />
+                    ))}
+                  </div>
+                  <p className="text-slate-300 text-xs leading-relaxed">
+                    "Reduzi 3 horas de trabalho administrativo por dia. Agora sei exatamente o que cada mecânico está fazendo."
+                  </p>
+                  <p className="text-slate-500 text-xs mt-1 font-medium">Carlos Mendes · Oficina Mendes, SP</p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Right side - Form */}
+      {/* ── RIGHT FORM ── */}
       <div className="flex-1 bg-gray-50 flex items-center justify-center p-8">
         <div className="w-full max-w-md">
+
           {/* Logo */}
           <div className="text-center mb-8">
-            <div className="inline-flex items-center justify-center w-12 h-12 bg-blue-600 rounded-xl mb-4">
-              <div className="w-6 h-6 bg-white rounded-sm relative">
-                <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-2 h-3 bg-orange-500 rounded-b-sm" />
-                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 w-1 h-2 bg-red-500 rounded-t-sm" />
-              </div>
+            <div className="inline-flex items-center justify-center w-12 h-12 bg-orange-500 rounded-xl mb-4 shadow-lg shadow-orange-200">
+              <Wrench className="w-6 h-6 text-white" />
             </div>
             <h2 className="text-2xl font-bold text-gray-900">
               {isLogin ? 'Bem-vindo de volta' : 'Criar conta'}
             </h2>
             <p className="text-gray-500 mt-1 text-sm">
-              {isLogin
-                ? 'AutomaFlow OS — Entre para continuar'
-                : 'AutomaFlow OS — Comece agora'}
+              {isLogin ? 'Entre para acessar sua oficina' : 'Comece a organizar sua oficina agora'}
             </p>
           </div>
 
@@ -91,8 +194,8 @@ export default function LoginScreen() {
           <form onSubmit={handleSubmit} className="space-y-5">
             {!isLogin && (
               <div>
-                <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
-                  Nome
+                <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1.5">
+                  Nome completo
                 </label>
                 <input
                   type="text"
@@ -100,14 +203,14 @@ export default function LoginScreen() {
                   name="name"
                   value={formData.name}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white"
-                  placeholder="Seu nome completo"
+                  className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-orange-400 focus:border-transparent outline-none transition-all bg-white shadow-sm"
+                  placeholder="Ex: João Silva"
                 />
               </div>
             )}
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1.5">
                 E-mail
               </label>
               <input
@@ -116,7 +219,7 @@ export default function LoginScreen() {
                 name="email"
                 value={formData.email}
                 onChange={handleInputChange}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white"
+                className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:ring-2 focus:ring-orange-400 focus:border-transparent outline-none transition-all bg-white shadow-sm"
                 placeholder="seu@email.com"
                 required
                 autoComplete="email"
@@ -124,7 +227,7 @@ export default function LoginScreen() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1.5">
                 {isLogin ? 'Senha' : 'Criar senha'}
               </label>
               <div className="relative">
@@ -134,7 +237,7 @@ export default function LoginScreen() {
                   name="password"
                   value={formData.password}
                   onChange={handleInputChange}
-                  className="w-full px-4 py-3 pr-12 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all bg-white"
+                  className="w-full px-4 py-3 pr-12 border border-gray-200 rounded-lg focus:ring-2 focus:ring-orange-400 focus:border-transparent outline-none transition-all bg-white shadow-sm"
                   placeholder={isLogin ? '••••••••' : 'Mínimo 6 caracteres'}
                   required
                   autoComplete={isLogin ? 'current-password' : 'new-password'}
@@ -161,13 +264,10 @@ export default function LoginScreen() {
             {isLogin && (
               <div className="flex items-center justify-between">
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                  />
+                  <input type="checkbox" className="w-4 h-4 text-orange-500 border-gray-300 rounded focus:ring-orange-400" />
                   <span className="text-sm text-gray-600">Lembrar de mim</span>
                 </label>
-                <button type="button" className="text-sm text-blue-600 hover:text-blue-700 font-medium">
+                <button type="button" className="text-sm text-orange-500 hover:text-orange-600 font-medium">
                   Esqueci a senha
                 </button>
               </div>
@@ -176,48 +276,49 @@ export default function LoginScreen() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-semibold py-3 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 focus:ring-2 focus:ring-orange-500 focus:ring-offset-2"
+              className="w-full bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-semibold py-3 px-4 rounded-lg transition-colors duration-200 flex items-center justify-center gap-2 shadow-lg shadow-orange-200 focus:ring-2 focus:ring-orange-400 focus:ring-offset-2"
             >
-              {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {isLogin ? 'Entrar' : 'Criar conta'}
+              {loading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4" />
+              )}
+              {isLogin ? 'Entrar na minha conta' : 'Criar conta gratuita'}
             </button>
 
             <div className="text-center text-sm">
-              <span className="text-gray-600">
+              <span className="text-gray-500">
                 {isLogin ? 'Não tem conta?' : 'Já tem conta?'}
               </span>{' '}
-              <button
-                type="button"
-                onClick={toggleMode}
-                className="text-blue-600 hover:text-blue-700 font-semibold"
-              >
-                {isLogin ? 'Cadastrar' : 'Entrar'}
+              <button type="button" onClick={toggleMode} className="text-orange-500 hover:text-orange-600 font-semibold">
+                {isLogin ? 'Cadastrar agora' : 'Entrar'}
               </button>
             </div>
           </form>
 
-          {/* Divider */}
-          <div className="mt-8 mb-6">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-200" />
+          {/* Trust badges */}
+          <div className="mt-8 pt-6 border-t border-gray-200">
+            <div className="flex items-center justify-center gap-6 text-xs text-gray-400">
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                <span>Dados seguros</span>
               </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-3 bg-gray-50 text-gray-400">Desenvolvido por</span>
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                <span>Suporte em português</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 text-green-500" />
+                <span>Sem fidelidade</span>
               </div>
             </div>
+            <p className="text-center text-xs text-gray-300 mt-4">
+              Desenvolvido por{' '}
+              <a href="https://automatechglobal.com" target="_blank" rel="noopener noreferrer" className="hover:text-orange-400 transition-colors">
+                Automatech Global
+              </a>
+            </p>
           </div>
-
-          <p className="text-center text-xs text-gray-400">
-            <a
-              href="https://automatechglobal.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-blue-600 transition-colors"
-            >
-              Automatech Global
-            </a>
-          </p>
         </div>
       </div>
     </div>
