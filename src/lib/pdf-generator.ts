@@ -2,10 +2,12 @@ import { jsPDF } from 'jspdf';
 import { autoTable } from 'jspdf-autotable';
 
 const COMPANY = {
-  name: 'GearTech Premium',
-  segment: 'Oficina - Câmbio Automático e Motores',
-  address: 'Avenida Cristina 1543, Campo Largo',
+  name: 'AutoFlowOS',
+  segment: 'Sistema de Gestão para Oficinas Mecânicas',
+  address: '',
 };
+
+const DISCLAIMER = '⚠ Documento comercial sem valor fiscal. Não é Nota Fiscal.';
 
 export async function generateOSPdf(os: any, items: any[], checklists: any[], payment?: any) {
   const doc = new jsPDF();
@@ -151,7 +153,133 @@ export async function generateOSPdf(os: any, items: any[], checklists: any[], pa
     y += 4;
   }
 
+  // Disclaimer
+  if (y > 270) { doc.addPage(); y = 15; }
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'italic');
+  doc.setTextColor(150, 100, 0);
+  doc.text(DISCLAIMER, 14, y);
+  doc.setTextColor(0, 0, 0);
+
   doc.save(`OS_${os.os_number}.pdf`);
+}
+
+export function generateQuotePdf(quote: any, items: any[]) {
+  const doc = new jsPDF();
+  let y = 15;
+
+  // Header
+  doc.setFontSize(18);
+  doc.setFont('helvetica', 'bold');
+  doc.text(COMPANY.name, 14, y); y += 6;
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.text(COMPANY.segment, 14, y); y += 8;
+
+  // Title
+  doc.setFontSize(14);
+  doc.setFont('helvetica', 'bold');
+  doc.text(`Orçamento: ${quote.quote_number}`, 14, y); y += 6;
+  doc.setFontSize(10);
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Status: ${statusLabel(quote.status)}`, 14, y);
+  doc.text(`Data: ${new Date(quote.created_at).toLocaleDateString('pt-BR')}`, 120, y); y += 5;
+  if (quote.validade_dias) {
+    const exp = new Date(quote.created_at);
+    exp.setDate(exp.getDate() + quote.validade_dias);
+    doc.text(`Válido até: ${exp.toLocaleDateString('pt-BR')}`, 14, y); y += 8;
+  } else { y += 4; }
+
+  // Client
+  doc.setFont('helvetica', 'bold');
+  doc.text('Cliente', 14, y); y += 5;
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Nome: ${quote.clients?.nome_completo || '-'}`, 14, y); y += 4;
+  doc.text(`CPF: ${quote.clients?.cpf || '-'}`, 14, y);
+  doc.text(`Tel: ${quote.clients?.telefone || '-'}`, 120, y); y += 4;
+
+  if (quote.vehicles) {
+    y += 2;
+    doc.setFont('helvetica', 'bold');
+    doc.text('Veículo', 14, y); y += 5;
+    doc.setFont('helvetica', 'normal');
+    doc.text(`Placa: ${quote.vehicles.placa}`, 14, y);
+    doc.text(`${quote.vehicles.marca || ''} ${quote.vehicles.modelo || ''} ${quote.vehicles.ano || ''}`.trim(), 60, y); y += 4;
+    if (quote.vehicles.km_atual) { doc.text(`KM: ${quote.vehicles.km_atual.toLocaleString()}`, 14, y); y += 4; }
+  }
+  y += 4;
+
+  // Reclamação
+  doc.setFont('helvetica', 'bold');
+  doc.text('Solicitação:', 14, y); y += 5;
+  doc.setFont('helvetica', 'normal');
+  const split = doc.splitTextToSize(quote.reclamacao || '', 180);
+  doc.text(split, 14, y);
+  y += split.length * 4 + 4;
+
+  // Items
+  if (items.length > 0) {
+    autoTable(doc, {
+      startY: y,
+      head: [['Descrição', 'Qtd', 'Valor Unit.', 'Total']],
+      body: items.map(it => [
+        it.descricao,
+        Number(it.quantidade).toString(),
+        `R$ ${Number(it.valor_unitario).toFixed(2)}`,
+        `R$ ${Number(it.total_item || it.quantidade * it.valor_unitario).toFixed(2)}`,
+      ]),
+      theme: 'striped',
+      headStyles: { fillColor: [249, 115, 22] },
+      margin: { left: 14 },
+    });
+    y = (doc as any).lastAutoTable.finalY + 6;
+  }
+
+  // Totals
+  doc.setFont('helvetica', 'normal');
+  doc.text(`Mão de Obra: R$ ${Number(quote.mao_de_obra_valor || 0).toFixed(2)}`, 120, y); y += 5;
+  doc.text(`Peças: R$ ${Number(quote.total_pecas || 0).toFixed(2)}`, 120, y); y += 5;
+  if (Number(quote.desconto) > 0) {
+    doc.text(`Desconto: - R$ ${Number(quote.desconto).toFixed(2)}`, 120, y); y += 5;
+  }
+  doc.setFont('helvetica', 'bold');
+  doc.text(`TOTAL: R$ ${Number(quote.total_geral || 0).toFixed(2)}`, 120, y); y += 10;
+
+  if (quote.observacoes) {
+    doc.setFont('helvetica', 'bold');
+    doc.text('Observações:', 14, y); y += 5;
+    doc.setFont('helvetica', 'normal');
+    const splitObs = doc.splitTextToSize(quote.observacoes, 180);
+    doc.text(splitObs, 14, y);
+    y += splitObs.length * 4 + 6;
+  }
+
+  // Signature area
+  if (y > 230) { doc.addPage(); y = 15; }
+  doc.setFont('helvetica', 'normal');
+  doc.line(14, y + 15, 90, y + 15);
+  doc.line(110, y + 15, 196, y + 15);
+  doc.setFontSize(8);
+  doc.text('Assinatura do Cliente', 14, y + 19);
+  doc.text('Responsável pela Oficina', 110, y + 19);
+  y += 30;
+
+  // Disclaimer
+  doc.setFontSize(8);
+  doc.setFont('helvetica', 'italic');
+  doc.setTextColor(150, 100, 0);
+  doc.text(DISCLAIMER, 14, y);
+  doc.setTextColor(0, 0, 0);
+
+  doc.save(`ORC_${quote.quote_number}.pdf`);
+}
+
+function statusLabel(s: string): string {
+  const map: Record<string, string> = {
+    DRAFT: 'Rascunho', SENT: 'Enviado', APPROVED: 'Aprovado',
+    REJECTED: 'Recusado', EXPIRED: 'Expirado', CONVERTED: 'Convertido em OS',
+  };
+  return map[s] || s;
 }
 
 export function generateDanfePdf(invoice: any, os: any) {

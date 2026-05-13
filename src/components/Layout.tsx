@@ -1,14 +1,15 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, Users, User, LogOut, Wrench } from 'lucide-react';
+import { LayoutDashboard, FileText, Users, User, LogOut, Wrench, ClipboardList } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { cn } from '@/lib/utils';
 
 const navItems = [
-  { path: '/', icon: LayoutDashboard, label: 'Dashboard', adminOnly: false },
-  { path: '/os', icon: FileText, label: 'OS', adminOnly: false },
-  { path: '/clientes', icon: Users, label: 'Clientes', adminOnly: false },
-  { path: '/mecanicos', icon: Wrench, label: 'Mecânicos', adminOnly: true },
-  { path: '/perfil', icon: User, label: 'Perfil', adminOnly: false },
+  { path: '/',            icon: LayoutDashboard, label: 'Dashboard',  adminOnly: false },
+  { path: '/orcamentos',  icon: ClipboardList,   label: 'Orçamentos', adminOnly: false },
+  { path: '/os',          icon: FileText,        label: 'OS',         adminOnly: false },
+  { path: '/clientes',    icon: Users,           label: 'Clientes',   adminOnly: false },
+  { path: '/mecanicos',   icon: Wrench,          label: 'Mecânicos',  adminOnly: true  },
+  { path: '/perfil',      icon: User,            label: 'Perfil',     adminOnly: false },
 ];
 
 export default function Layout() {
@@ -24,9 +25,9 @@ export default function Layout() {
       <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-64 flex-col bg-primary z-50">
         <div className="p-6 border-b border-primary-foreground/10">
           <h1 className="font-heading text-xl font-bold text-primary-foreground tracking-tight">
-            GearTech<span className="text-accent">Premium</span>
+            AutoFlow<span className="text-accent">OS</span>
           </h1>
-          <p className="text-xs text-primary-foreground/50 mt-1">Câmbio Automático e Motores</p>
+          <p className="text-xs text-primary-foreground/50 mt-1">Gestão de Oficina Mecânica</p>
         </div>
         <nav className="flex-1 p-4 space-y-1">
           {visibleNavItems.map(item => (
@@ -64,7 +65,7 @@ export default function Layout() {
       {/* Mobile Header */}
       <header className="md:hidden fixed top-0 left-0 right-0 bg-primary z-50 px-4 py-3 flex items-center justify-between">
         <h1 className="font-heading text-lg font-bold text-primary-foreground tracking-tight">
-          GearTech<span className="text-accent">Premium</span>
+          AutoFlow<span className="text-accent">OS</span>
         </h1>
         <button onClick={signOut} className="text-primary-foreground/70">
           <LogOut className="h-5 w-5" />

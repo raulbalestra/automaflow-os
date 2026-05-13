@@ -8,8 +8,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import { Plus, Search, FileText, Clock, CheckCircle, Truck, Receipt, DollarSign, CreditCard, TrendingUp, Calendar, Download, Loader2, BarChart3 } from 'lucide-react';
+import { Plus, Search, FileText, Clock, CheckCircle, Truck, Receipt, DollarSign, CreditCard, TrendingUp, Calendar, Download, Loader2, BarChart3, AlertTriangle, ClipboardList } from 'lucide-react';
 import { toast } from 'sonner';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 
 function getPeriodRange(period: string, customStart?: string, customEnd?: string) {
   const now = new Date();
@@ -24,15 +25,13 @@ function getPeriodRange(period: string, customStart?: string, customEnd?: string
       s.setHours(0, 0, 0, 0);
       return { start: s, end: now };
     }
-    case 'this_month': {
+    case 'this_month':
       return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now };
-    }
-    case 'last_month': {
+    case 'last_month':
       return {
         start: new Date(now.getFullYear(), now.getMonth() - 1, 1),
         end: new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59),
       };
-    }
     case 'custom': {
       const s = customStart ? new Date(customStart) : new Date(now.getFullYear(), now.getMonth(), 1);
       const e = customEnd ? new Date(customEnd + 'T23:59:59') : now;
@@ -46,22 +45,21 @@ function getPeriodRange(period: string, customStart?: string, customEnd?: string
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const fmtDate = (d: string | null) => (d ? new Date(d).toLocaleDateString('pt-BR') : '-');
 
+const MONTH_NAMES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
 interface PeriodOrder {
-  id: string;
-  os_number: string;
-  client_name: string;
-  updated_at: string;
-  total_geral: number;
-  payment_status: string | null;
-  payment_method: string | null;
-  payment_amount: number | null;
-  has_invoice: boolean;
+  id: string; os_number: string; client_name: string; updated_at: string;
+  total_geral: number; payment_status: string | null; payment_method: string | null;
+  payment_amount: number | null; has_invoice: boolean;
 }
+
+interface MonthData { month: string; valor: number; }
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [counts, setCounts] = useState({ draft: 0, in_progress: 0, ready: 0, delivered: 0, invoiced: 0 });
+  const [counts, setCounts] = useState({ draft: 0, in_progress: 0, waiting_part: 0, ready: 0, delivered: 0, invoiced: 0 });
+  const [quoteCount, setQuoteCount] = useState(0);
   const [search, setSearch] = useState('');
   const [period, setPeriod] = useState('this_month');
   const [customStart, setCustomStart] = useState('');
@@ -69,28 +67,68 @@ export default function Dashboard() {
   const [fin, setFin] = useState({ grossRevenue: 0, totalReceived: 0, totalPending: 0, averageTicket: 0, deliveryCount: 0, totalPix: 0, totalCard: 0, invoicesIssued: 0 });
   const [periodOrders, setPeriodOrders] = useState<PeriodOrder[]>([]);
   const [balanceHistory, setBalanceHistory] = useState<any[]>([]);
+  const [monthlyChart, setMonthlyChart] = useState<MonthData[]>([]);
   const [loading, setLoading] = useState(true);
   const [closingBalance, setClosingBalance] = useState(false);
   const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
   const { start, end } = useMemo(() => getPeriodRange(period, customStart, customEnd), [period, customStart, customEnd]);
 
-  useEffect(() => { loadCounts(); }, []);
+  useEffect(() => { loadCounts(); loadMonthlyChart(); loadBalanceHistory(); }, []);
   useEffect(() => { loadFinancialData(); }, [start, end]);
-  useEffect(() => { loadBalanceHistory(); }, []);
 
   const loadCounts = async () => {
-    const { data: orders } = await supabase.from('service_orders').select('status');
-    const { count: invoiced } = await supabase.from('invoices').select('*', { count: 'exact', head: true }).eq('status', 'ISSUED');
+    const [{ data: orders }, { count: invoiced }, { count: quotes }] = await Promise.all([
+      supabase.from('service_orders').select('status'),
+      supabase.from('invoices').select('*', { count: 'exact', head: true }).eq('status', 'ISSUED'),
+      (supabase.from('quotations' as any) as any).select('*', { count: 'exact', head: true }).in('status', ['DRAFT', 'SENT', 'APPROVED']),
+    ]);
     if (orders) {
       setCounts({
-        draft: orders.filter(o => o.status === 'DRAFT').length,
-        in_progress: orders.filter(o => o.status === 'IN_PROGRESS').length,
-        ready: orders.filter(o => o.status === 'READY').length,
-        delivered: orders.filter(o => o.status === 'DELIVERED').length,
-        invoiced: invoiced || 0,
+        draft:        orders.filter(o => o.status === 'DRAFT').length,
+        in_progress:  orders.filter(o => o.status === 'IN_PROGRESS').length,
+        waiting_part: orders.filter(o => o.status === 'WAITING_PART').length,
+        ready:        orders.filter(o => o.status === 'READY').length,
+        delivered:    orders.filter(o => o.status === 'DELIVERED').length,
+        invoiced:     invoiced || 0,
       });
     }
+    setQuoteCount(quotes || 0);
+  };
+
+  const loadMonthlyChart = async () => {
+    const sixMonthsAgo = new Date();
+    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5);
+    sixMonthsAgo.setDate(1);
+    sixMonthsAgo.setHours(0, 0, 0, 0);
+
+    const { data } = await supabase
+      .from('service_orders')
+      .select('updated_at, total_geral')
+      .eq('status', 'DELIVERED')
+      .gte('updated_at', sixMonthsAgo.toISOString());
+
+    const byMonth: Record<string, number> = {};
+    const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      byMonth[key] = 0;
+    }
+
+    (data || []).forEach(o => {
+      if (!o.updated_at) return;
+      const d = new Date(o.updated_at);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      if (key in byMonth) byMonth[key] += Number(o.total_geral || 0);
+    });
+
+    setMonthlyChart(
+      Object.entries(byMonth).map(([key, valor]) => {
+        const [, m] = key.split('-');
+        return { month: MONTH_NAMES[parseInt(m) - 1], valor };
+      })
+    );
   };
 
   const loadFinancialData = async () => {
@@ -98,25 +136,11 @@ export default function Dashboard() {
     const sIso = start.toISOString();
     const eIso = end.toISOString();
 
-    const { data: deliveredOrders } = await supabase
-      .from('service_orders')
-      .select('id, os_number, updated_at, total_geral, clients(nome_completo)')
-      .eq('status', 'DELIVERED')
-      .gte('updated_at', sIso)
-      .lte('updated_at', eIso);
-
-    const { data: payments } = await supabase
-      .from('service_order_payments')
-      .select('*')
-      .gte('created_at', sIso)
-      .lte('created_at', eIso);
-
-    const { count: invoicesCount } = await supabase
-      .from('invoices')
-      .select('*', { count: 'exact', head: true })
-      .eq('status', 'ISSUED')
-      .gte('issued_at', sIso)
-      .lte('issued_at', eIso);
+    const [{ data: deliveredOrders }, { data: payments }, { count: invoicesCount }] = await Promise.all([
+      supabase.from('service_orders').select('id, os_number, updated_at, total_geral, clients(nome_completo)').eq('status', 'DELIVERED').gte('updated_at', sIso).lte('updated_at', eIso),
+      supabase.from('service_order_payments').select('*').gte('created_at', sIso).lte('created_at', eIso),
+      supabase.from('invoices').select('*', { count: 'exact', head: true }).eq('status', 'ISSUED').gte('issued_at', sIso).lte('issued_at', eIso),
+    ]);
 
     const grossRevenue = (deliveredOrders || []).reduce((s, o) => s + (Number(o.total_geral) || 0), 0);
     const deliveryCount = (deliveredOrders || []).length;
@@ -130,65 +154,42 @@ export default function Dashboard() {
 
     setFin({ grossRevenue, totalReceived, totalPending, averageTicket, deliveryCount, totalPix, totalCard, invoicesIssued: invoicesCount || 0 });
 
-    // Build period orders list
     const orderIds = (deliveredOrders || []).map(o => o.id);
-    const { data: allPay } = orderIds.length > 0
-      ? await supabase.from('service_order_payments').select('*').in('service_order_id', orderIds)
-      : { data: [] as any[] };
-    const { data: allInv } = orderIds.length > 0
-      ? await supabase.from('invoices').select('service_order_id, status').in('service_order_id', orderIds)
-      : { data: [] as any[] };
+    const [{ data: allPay }, { data: allInv }] = await Promise.all([
+      orderIds.length > 0 ? supabase.from('service_order_payments').select('*').in('service_order_id', orderIds) : { data: [] as any[] },
+      orderIds.length > 0 ? supabase.from('invoices').select('service_order_id, status').in('service_order_id', orderIds) : { data: [] as any[] },
+    ]);
 
     setPeriodOrders((deliveredOrders || []).map(o => {
       const pay = (allPay || []).find(p => p.service_order_id === o.id);
       const inv = (allInv || []).find(i => i.service_order_id === o.id && i.status === 'ISSUED');
       return {
-        id: o.id,
-        os_number: o.os_number,
-        client_name: (o.clients as any)?.nome_completo || '-',
-        updated_at: o.updated_at || '',
-        total_geral: Number(o.total_geral) || 0,
-        payment_status: pay?.status || null,
-        payment_method: pay?.method || null,
-        payment_amount: pay ? Number(pay.amount) : null,
-        has_invoice: !!inv,
+        id: o.id, os_number: o.os_number, client_name: (o.clients as any)?.nome_completo || '-',
+        updated_at: o.updated_at || '', total_geral: Number(o.total_geral) || 0,
+        payment_status: pay?.status || null, payment_method: pay?.method || null,
+        payment_amount: pay ? Number(pay.amount) : null, has_invoice: !!inv,
       };
     }));
     setLoading(false);
   };
 
   const loadBalanceHistory = async () => {
-    const { data } = await (supabase.from('monthly_balances' as any) as any)
-      .select('*')
-      .order('reference_month', { ascending: false })
-      .limit(12);
+    const { data } = await (supabase.from('monthly_balances' as any) as any).select('*').order('reference_month', { ascending: false }).limit(12);
     setBalanceHistory(data || []);
   };
 
   const handleCloseBalance = async () => {
     setClosingBalance(true);
     const refMonth = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, '0')}`;
-
-    const { data: existing } = await (supabase.from('monthly_balances' as any) as any)
-      .select('id')
-      .eq('reference_month', refMonth)
-      .maybeSingle();
-
+    const { data: existing } = await (supabase.from('monthly_balances' as any) as any).select('id').eq('reference_month', refMonth).maybeSingle();
     const balanceData: any = {
-      reference_month: refMonth,
-      total_delivered_orders: fin.deliveryCount,
-      gross_revenue: fin.grossRevenue,
-      total_received: fin.totalReceived,
-      total_pending: fin.totalPending,
-      total_pix: fin.totalPix,
-      total_card: fin.totalCard,
-      average_ticket: fin.averageTicket,
-      invoices_issued: fin.invoicesIssued,
-      closed_by_user_id: user?.id,
-      closed_at: new Date().toISOString(),
+      reference_month: refMonth, total_delivered_orders: fin.deliveryCount,
+      gross_revenue: fin.grossRevenue, total_received: fin.totalReceived,
+      total_pending: fin.totalPending, total_pix: fin.totalPix, total_card: fin.totalCard,
+      average_ticket: fin.averageTicket, invoices_issued: fin.invoicesIssued,
+      closed_by_user_id: user?.id, closed_at: new Date().toISOString(),
       snapshot_json: { orders: periodOrders, financial: fin },
     };
-
     let error;
     if (existing?.id) {
       const res = await (supabase.from('monthly_balances' as any) as any).update(balanceData).eq('id', existing.id);
@@ -197,18 +198,10 @@ export default function Dashboard() {
       const res = await (supabase.from('monthly_balances' as any) as any).insert(balanceData);
       error = res.error;
     }
-
-    if (error) {
-      toast.error('Erro ao fechar balanço: ' + error.message);
-    } else {
-      toast.success(`Balanço de ${refMonth} fechado com sucesso!`);
-      await supabase.from('audit_logs').insert({
-        action: existing?.id ? 'MONTHLY_BALANCE_UPDATED' : 'MONTHLY_BALANCE_CLOSED',
-        entity_type: 'monthly_balance',
-        entity_id: refMonth,
-        user_id: user?.id,
-        meta_json: balanceData as any,
-      });
+    if (error) { toast.error('Erro ao fechar balanço: ' + error.message); }
+    else {
+      toast.success(`Balanço de ${refMonth} fechado!`);
+      await supabase.from('audit_logs').insert({ action: existing?.id ? 'MONTHLY_BALANCE_UPDATED' : 'MONTHLY_BALANCE_CLOSED', entity_type: 'monthly_balance', entity_id: refMonth, user_id: user?.id, meta_json: balanceData as any });
       loadBalanceHistory();
     }
     setClosingBalance(false);
@@ -219,24 +212,17 @@ export default function Dashboard() {
     if (search.trim()) navigate(`/os?q=${encodeURIComponent(search.trim())}`);
   };
 
-  const statusCards = [
-    { label: 'Rascunho', value: counts.draft, icon: FileText, color: 'text-muted-foreground' },
-    { label: 'Em Andamento', value: counts.in_progress, icon: Clock, color: 'text-accent' },
-    { label: 'Prontas', value: counts.ready, icon: CheckCircle, color: 'text-green-500' },
-    { label: 'Entregues', value: counts.delivered, icon: Truck, color: 'text-primary' },
-    { label: 'Faturadas', value: counts.invoiced, icon: Receipt, color: 'text-green-500' },
-  ];
-
-  const financialCards = [
-    { label: 'Faturamento Bruto', value: fmt(fin.grossRevenue), icon: DollarSign },
-    { label: 'Total Recebido', value: fmt(fin.totalReceived), icon: TrendingUp },
-    { label: 'Valor Pendente', value: fmt(fin.totalPending), icon: Clock },
-    { label: 'Ticket Médio', value: fmt(fin.averageTicket), icon: BarChart3 },
-    { label: 'Entregas no Período', value: fin.deliveryCount.toString(), icon: Truck },
-    { label: 'NF-e Emitidas', value: fin.invoicesIssued.toString(), icon: Receipt },
-    { label: 'Recebido (Pix)', value: fmt(fin.totalPix), icon: DollarSign },
-    { label: 'Recebido (Cartão)', value: fmt(fin.totalCard), icon: CreditCard },
-  ];
+  const CustomTooltip = ({ active, payload, label }: any) => {
+    if (active && payload?.length) {
+      return (
+        <div className="bg-card border border-border rounded-lg px-3 py-2 shadow-lg text-sm">
+          <p className="font-semibold">{label}</p>
+          <p className="text-accent">{fmt(payload[0].value)}</p>
+        </div>
+      );
+    }
+    return null;
+  };
 
   return (
     <div className="space-y-6">
@@ -247,8 +233,7 @@ export default function Dashboard() {
           <p className="text-sm text-muted-foreground">Visão geral da oficina</p>
         </div>
         <Button onClick={() => navigate('/os/nova')} className="bg-accent text-accent-foreground hover:bg-accent/90">
-          <Plus className="h-4 w-4 mr-2" />
-          Nova OS
+          <Plus className="h-4 w-4 mr-2" />Nova OS
         </Button>
       </div>
 
@@ -261,33 +246,62 @@ export default function Dashboard() {
         <Button variant="outline" onClick={handleSearch}>Buscar</Button>
       </div>
 
-      {/* Status Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        {statusCards.map(card => (
-          <Card key={card.label} className="glass-card">
-            <CardContent className="p-4 text-center">
-              <card.icon className={`h-6 w-6 mx-auto mb-2 ${card.color}`} />
-              <p className="text-2xl font-bold font-heading">{card.value}</p>
-              <p className="text-xs text-muted-foreground mt-1">{card.label}</p>
+      {/* Status counters */}
+      <div className="grid grid-cols-3 md:grid-cols-6 gap-2">
+        {[
+          { label: 'Orçamentos', value: quoteCount,            icon: ClipboardList, color: 'text-orange-500',          onClick: () => navigate('/orcamentos') },
+          { label: 'Rascunho',   value: counts.draft,          icon: FileText,      color: 'text-muted-foreground',     onClick: () => navigate('/os') },
+          { label: 'Em Andamento', value: counts.in_progress,  icon: Clock,         color: 'text-blue-500',             onClick: () => navigate('/os?status=IN_PROGRESS') },
+          { label: 'Ag. Peça',   value: counts.waiting_part,   icon: AlertTriangle, color: 'text-yellow-500',           onClick: () => navigate('/os') },
+          { label: 'Prontas',    value: counts.ready,          icon: CheckCircle,   color: 'text-green-500',            onClick: () => navigate('/os') },
+          { label: 'Entregues',  value: counts.delivered,      icon: Truck,         color: 'text-primary',              onClick: () => navigate('/os') },
+        ].map(card => (
+          <Card key={card.label} className="glass-card cursor-pointer hover:shadow-md transition-shadow" onClick={card.onClick}>
+            <CardContent className="p-3 text-center">
+              <card.icon className={`h-5 w-5 mx-auto mb-1 ${card.color}`} />
+              <p className="text-xl font-bold font-heading">{card.value}</p>
+              <p className="text-xs text-muted-foreground leading-tight">{card.label}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      {/* Financial Summary */}
+      {/* Revenue chart */}
+      <Card className="glass-card">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base font-heading flex items-center gap-2">
+            <TrendingUp className="h-4 w-4 text-accent" />
+            Faturamento — Últimos 6 meses
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {monthlyChart.every(m => m.valor === 0) ? (
+            <p className="text-sm text-muted-foreground text-center py-6">Nenhum faturamento registrado ainda.</p>
+          ) : (
+            <ResponsiveContainer width="100%" height={180}>
+              <BarChart data={monthlyChart} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                <XAxis dataKey="month" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} tickFormatter={v => `R$${(v / 1000).toFixed(0)}k`} width={45} />
+                <Tooltip content={<CustomTooltip />} />
+                <Bar dataKey="valor" fill="hsl(var(--accent))" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Financial summary */}
       <Card className="glass-card">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg font-heading flex items-center gap-2">
-            <Calendar className="h-5 w-5" />
-            Resumo Financeiro
+            <Calendar className="h-5 w-5" />Resumo Financeiro
           </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-2 mb-4">
             <Select value={period} onValueChange={setPeriod}>
-              <SelectTrigger className="w-48">
-                <SelectValue />
-              </SelectTrigger>
+              <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="today">Hoje</SelectItem>
                 <SelectItem value="this_week">Esta semana</SelectItem>
@@ -298,8 +312,8 @@ export default function Dashboard() {
             </Select>
             {period === 'custom' && (
               <div className="flex gap-2">
-                <Input type="date" value={customStart} onChange={e => setCustomStart(e.target.value)} className="w-40" />
-                <Input type="date" value={customEnd} onChange={e => setCustomEnd(e.target.value)} className="w-40" />
+                <Input type="date" value={customStart} onChange={e => setCustomStart(e.target.value)} className="w-36" />
+                <Input type="date" value={customEnd} onChange={e => setCustomEnd(e.target.value)} className="w-36" />
               </div>
             )}
           </div>
@@ -308,11 +322,20 @@ export default function Dashboard() {
             <div className="flex justify-center py-8"><Loader2 className="h-6 w-6 animate-spin text-accent" /></div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {financialCards.map(card => (
+              {[
+                { label: 'Faturamento Bruto', value: fmt(fin.grossRevenue),  icon: DollarSign  },
+                { label: 'Total Recebido',    value: fmt(fin.totalReceived), icon: TrendingUp  },
+                { label: 'Valor Pendente',    value: fmt(fin.totalPending),  icon: Clock       },
+                { label: 'Ticket Médio',      value: fmt(fin.averageTicket), icon: BarChart3   },
+                { label: 'Entregas',          value: fin.deliveryCount.toString(), icon: Truck },
+                { label: 'NF-e Emitidas',     value: fin.invoicesIssued.toString(), icon: Receipt },
+                { label: 'Recebido Pix',      value: fmt(fin.totalPix),      icon: DollarSign  },
+                { label: 'Recebido Cartão',   value: fmt(fin.totalCard),     icon: CreditCard  },
+              ].map(card => (
                 <Card key={card.label} className="bg-muted/50">
                   <CardContent className="p-3 text-center">
-                    <card.icon className="h-5 w-5 mx-auto mb-1 text-accent" />
-                    <p className="text-lg font-bold font-heading">{card.value}</p>
+                    <card.icon className="h-4 w-4 mx-auto mb-1 text-accent" />
+                    <p className="text-base font-bold font-heading">{card.value}</p>
                     <p className="text-xs text-muted-foreground">{card.label}</p>
                   </CardContent>
                 </Card>
@@ -322,11 +345,11 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* Period Orders */}
+      {/* Period orders table */}
       {!loading && periodOrders.length > 0 && (
         <Card className="glass-card">
           <CardHeader className="pb-3">
-            <CardTitle className="text-lg font-heading">OS Entregues no Período</CardTitle>
+            <CardTitle className="text-base font-heading">OS Entregues no Período</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto">
@@ -354,9 +377,7 @@ export default function Dashboard() {
                         </Badge>
                       </td>
                       <td className="py-2 hidden md:table-cell">
-                        <Badge variant={o.has_invoice ? 'default' : 'outline'} className="text-xs">
-                          {o.has_invoice ? 'Sim' : 'Não'}
-                        </Badge>
+                        <Badge variant={o.has_invoice ? 'default' : 'outline'} className="text-xs">{o.has_invoice ? 'Sim' : 'Não'}</Badge>
                       </td>
                     </tr>
                   ))}
@@ -367,13 +388,13 @@ export default function Dashboard() {
         </Card>
       )}
 
-      {/* Monthly Balance */}
+      {/* Monthly balance */}
       <Card className="glass-card">
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-lg font-heading">Fechamento Mensal</CardTitle>
-            <Button onClick={() => setShowCloseConfirm(true)} className="bg-accent text-accent-foreground hover:bg-accent/90" disabled={closingBalance}>
-              {closingBalance ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Download className="h-4 w-4 mr-2" />}
+            <CardTitle className="text-base font-heading">Fechamento Mensal</CardTitle>
+            <Button onClick={() => setShowCloseConfirm(true)} size="sm" className="bg-accent text-accent-foreground hover:bg-accent/90" disabled={closingBalance}>
+              {closingBalance ? <Loader2 className="h-4 w-4 animate-spin mr-1" /> : <Download className="h-4 w-4 mr-1" />}
               Fechar Balanço
             </Button>
           </div>
@@ -412,14 +433,11 @@ export default function Dashboard() {
         </CardContent>
       </Card>
 
-      {/* Close Confirm */}
       <AlertDialog open={showCloseConfirm} onOpenChange={setShowCloseConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Fechar balanço mensal?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Isso irá gerar um snapshot do período atual com os dados financeiros consolidados. Se já existir um balanço para este mês, ele será atualizado.
-            </AlertDialogDescription>
+            <AlertDialogDescription>Gera um snapshot do período com os dados financeiros consolidados. Se já existir, será atualizado.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancelar</AlertDialogCancel>

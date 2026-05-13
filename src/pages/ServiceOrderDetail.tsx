@@ -5,7 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, FileDown, Loader2, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
+import { ArrowLeft, FileDown, Loader2, Pencil, Plus, Save, Trash2, X, MessageCircle } from 'lucide-react';
+
+function openWhatsApp(phone: string, name: string, message: string) {
+  const cleaned = phone.replace(/\D/g, '');
+  window.open(`https://wa.me/55${cleaned}?text=${encodeURIComponent(message)}`, '_blank');
+}
 import StatusBadge from '@/components/StatusBadge';
 import ChecklistPanel from '@/components/ChecklistPanel';
 import InvoicePanel from '@/components/InvoicePanel';
@@ -222,10 +227,14 @@ export default function ServiceOrderDetail() {
   if (loading) return <p className="text-center py-8 text-muted-foreground">Carregando...</p>;
   if (!os) return <p className="text-center py-8 text-muted-foreground">OS não encontrada</p>;
 
-  const statusFlow: Record<string, { next: string; label: string }[]> = {
-    DRAFT: [{ next: 'IN_PROGRESS', label: 'Iniciar Serviço' }],
-    IN_PROGRESS: [{ next: 'READY', label: 'Marcar como Pronta' }],
-    READY: [{ next: 'DELIVERED', label: 'Entregar ao Cliente' }],
+  const statusFlow: Record<string, { next: string; label: string; variant?: string }[]> = {
+    DRAFT:        [{ next: 'IN_PROGRESS',  label: 'Iniciar Serviço' }],
+    IN_PROGRESS:  [
+      { next: 'WAITING_PART', label: '⏳ Aguardando Peça', variant: 'outline' },
+      { next: 'READY',        label: '✓ Marcar como Pronta' },
+    ],
+    WAITING_PART: [{ next: 'IN_PROGRESS',  label: '↩ Retomar Serviço' }],
+    READY:        [{ next: 'DELIVERED',    label: '🚗 Entregar ao Cliente' }],
   };
   const availableActions = statusFlow[os.status] || [];
 
@@ -302,9 +311,36 @@ export default function ServiceOrderDetail() {
               </p>
             )}
           </div>
+          {/* WhatsApp quick actions */}
+          {(os.status === 'READY' || os.status === 'DELIVERED') && os.clients?.telefone && (
+            <div className="mt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                className="border-green-500 text-green-600 hover:bg-green-50"
+                onClick={() => {
+                  const veiculo = os.vehicles ? `${os.vehicles.placa} - ${os.vehicles.marca || ''} ${os.vehicles.modelo || ''}`.trim() : 'seu veículo';
+                  const msg = os.status === 'READY'
+                    ? `Olá, ${os.clients.nome_completo}! Seu veículo ${veiculo} referente à OS ${os.os_number} está pronto para retirada. Valor total: R$ ${Number(os.total_geral || 0).toFixed(2)}. Att, AutoFlowOS`
+                    : `Olá, ${os.clients.nome_completo}! Tudo certo com o ${veiculo}? Qualquer dúvida estamos à disposição. — AutoFlowOS`;
+                  openWhatsApp(os.clients.telefone, os.clients.nome_completo, msg);
+                }}
+              >
+                <MessageCircle className="h-4 w-4 mr-1" />
+                {os.status === 'READY' ? 'Avisar que está pronto' : 'Pós-venda'}
+              </Button>
+            </div>
+          )}
+
           <div className="flex gap-2 mt-4">
             {availableActions.map(action => (
-              <Button key={action.next} onClick={() => updateStatus(action.next)} className="bg-accent text-accent-foreground hover:bg-accent/90" size="sm">
+              <Button
+                key={action.next}
+                onClick={() => updateStatus(action.next)}
+                variant={action.variant === 'outline' ? 'outline' : 'default'}
+                className={action.variant !== 'outline' ? 'bg-accent text-accent-foreground hover:bg-accent/90' : ''}
+                size="sm"
+              >
                 {action.label}
               </Button>
             ))}
@@ -354,7 +390,7 @@ export default function ServiceOrderDetail() {
           <TabsTrigger value="entry">Entrada</TabsTrigger>
           <TabsTrigger value="exit">Saída</TabsTrigger>
           <TabsTrigger value="payment">Pagto</TabsTrigger>
-          <TabsTrigger value="nfe">NF-e</TabsTrigger>
+          <TabsTrigger value="nfe">Faturam.</TabsTrigger>
         </TabsList>
 
         <TabsContent value="items">
